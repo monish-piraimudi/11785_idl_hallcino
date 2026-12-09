@@ -1,0 +1,28 @@
+{
+  "target": "judge_sentence_label_repeated_over_visible_tokens",
+  "label_semantics": "sentence-level judge label repeated on every non-special generated answer token (weak token supervision)",
+  "source_filter": "simpleqa",
+  "loss_aggregation": "token losses averaged within each answer, then batch mean; pos_weight uses training answer counts",
+  "seed": 2026,
+  "input_dim": 1034,
+  "feature_layout": [
+    47,
+    22
+  ],
+  "block_encoder_dim": 8,
+  "projection": 32,
+  "hidden": 16,
+  "architecture": "shared block encoder + learned block identity + causal GRU",
+  "selection_metric": "validation answer-level AP from mean token probability",
+  "parameter_count": 15105,
+  "batch_size": 32,
+  "lr": 0.0003,
+  "weight_decay": 0.01,
+  "block_dropout": 0.25,
+  "sequence_dropout": 0.35,
+  "max_epochs": 500,
+  "patience": 100,
+  "pos_weight": 0.8194945848375451,
+  "run_id": "remote-20261119T005155Z-b616a47e",
+  "index_sha256": "b2b0e9e3c463f94265f6205ebade7a58abe230552ee63282cf45d3c256e8ed26"
+}
