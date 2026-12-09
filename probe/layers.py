@@ -89,6 +89,13 @@ def random_layers(n_layers: int = DEFAULT_N_LAYERS, k: int = 3, seed: int = 0) -
     return tuple(sorted(rng.sample(range(n_source_layers), k)))
 
 
+def all_layers(n_layers: int = DEFAULT_N_LAYERS) -> tuple[int, ...]:
+    """Every fitted source layer (0..n_layers-2); layer n_layers-1 is the lens target, never
+    a selected source layer. Matches case_02_all_fitted_blocks / the dual-encoder case's
+    "all fitted blocks" J-Space branch."""
+    return tuple(range(n_layers - 1))
+
+
 LAYER_STRATEGIES = {
     "random": random_layers,
     "intermediate": intermediate_layers,
@@ -97,6 +104,7 @@ LAYER_STRATEGIES = {
     "early_plus_one_late": early_plus_one_late_layers,
     "single_late": single_late_layer,
     "single_early": single_early_layer,
+    "all_layers": all_layers,
 }
 
 

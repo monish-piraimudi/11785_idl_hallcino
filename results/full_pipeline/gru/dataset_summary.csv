@@ -1,0 +1,14 @@
+split,source,judge,status,examples,positive_tokens,negative_tokens
+test,easyballqa,correct,included,248,0,1563
+test,easyballqa,hallucinated,included,18,356,0
+test,simpleqa,correct,included,120,0,801
+test,simpleqa,hallucinated,included,146,4364,0
+train,easyballqa,correct,included,1965,0,11517
+train,easyballqa,hallucinated,included,168,3379,0
+train,simpleqa,correct,included,921,0,6185
+train,simpleqa,hallucinated,excluded_label_policy,1,0,0
+train,simpleqa,hallucinated,included,1211,32148,0
+val,easyballqa,correct,included,243,0,1406
+val,easyballqa,hallucinated,included,24,450,0
+val,simpleqa,correct,included,119,0,769
+val,simpleqa,hallucinated,included,148,4010,0

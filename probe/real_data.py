@@ -152,44 +152,41 @@ _BINARY_CLEAN_GRADE_TO_LABEL = {"hallucinated": 1.0, "correct": 0.0}
 # rather than reusing either judge's claim spans. `onset_row` is null both for "correct"
 # examples (no truncation needed) and for "hallucinated" examples Claude judged too
 # ambiguous/garbled to confidently place an onset in (~17% of the hallucinated subset) --
-# those are skipped under label_mode="prefix", not guessed at.
-_CLAUDE_ONSET_FILE = Path(__file__).resolve().parents[1] / "hallucinot" / "data" / "simpleqa_onset_labels.jsonl"
+# those are skipped under label_mode="prefix", not guessed at. Covers both SimpleQA and
+# EasyballQA: one file per source, merged by id.
+_CLAUDE_ONSET_FILES = (
+    Path(__file__).resolve().parents[1] / "hallucinot" / "data" / "simpleqa_onset_labels.jsonl",
+    Path(__file__).resolve().parents[1] / "hallucinot" / "data" / "easyballqa_onset_labels.jsonl",
+)
 _CLAUDE_ONSET_GRADE_TO_LABEL = {"hallucinated": 1.0, "correct": 0.0}
 
 
 def _load_claude_onset_labels() -> dict[str, dict[str, Any]]:
-    """id -> {"label": 0.0/1.0, "onset_row": int | None}. Covers only the SimpleQA subset of
-    the binary_clean export (see module docstring on `_CLAUDE_ONSET_FILE`); callers must not
-    use this `label_source` on non-SimpleQA examples or examples missing from this file."""
-    if not _CLAUDE_ONSET_FILE.exists():
-        raise ValueError(f"label_source='claude_onset' requires {_CLAUDE_ONSET_FILE}, which does not exist")
+    """id -> {"label": 0.0/1.0, "onset_row": int | None}, merged across all `_CLAUDE_ONSET_FILES`."""
     labels: dict[str, dict[str, Any]] = {}
-    for line in _CLAUDE_ONSET_FILE.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        row = json.loads(line)
-        grade = row.get("classification")
-        if grade not in _CLAUDE_ONSET_GRADE_TO_LABEL:
-            raise ValueError(f"{_CLAUDE_ONSET_FILE}: unexpected classification {grade!r} for id {row.get('id')!r}")
-        labels[row["id"]] = {"label": _CLAUDE_ONSET_GRADE_TO_LABEL[grade], "onset_row": row.get("onset_row")}
+    for path in _CLAUDE_ONSET_FILES:
+        if not path.exists():
+            raise ValueError(f"label_source='claude_onset' requires {path}, which does not exist")
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            grade = row.get("classification")
+            if grade not in _CLAUDE_ONSET_GRADE_TO_LABEL:
+                raise ValueError(f"{path}: unexpected classification {grade!r} for id {row.get('id')!r}")
+            labels[row["id"]] = {"label": _CLAUDE_ONSET_GRADE_TO_LABEL[grade], "onset_row": row.get("onset_row")}
     return labels
 
 
 def _claude_onset_label_and_row(
     claude_onset_labels: dict[str, dict[str, Any]], entry: dict[str, Any], example_id: str
 ) -> tuple[float, int | None]:
-    """Raises clearly on misuse: an example missing from the claude_onset file, or one whose
-    `source` isn't `"simpleqa"` (the only subset this label file covers)."""
-    if entry.get("source") != "simpleqa":
-        raise ValueError(
-            f"{example_id}: label_source='claude_onset' only covers SimpleQA examples, but this "
-            f"example's source is {entry.get('source')!r}"
-        )
+    """Raises clearly if an example is missing from the merged claude_onset files."""
     claude_entry = claude_onset_labels.get(example_id)
     if claude_entry is None:
         raise ValueError(
-            f"{example_id}: label_source='claude_onset' requires every SimpleQA example to appear in "
-            f"{_CLAUDE_ONSET_FILE}, but this id is missing from it"
+            f"{example_id}: label_source='claude_onset' requires every example to appear in one of "
+            f"{_CLAUDE_ONSET_FILES}, but this id is missing from all of them"
         )
     return claude_entry["label"], claude_entry["onset_row"]
 
@@ -313,11 +310,10 @@ def load_run(
     `label_source`: `"judge"` (default, per-example Answer.judge/judge_status/judge_error_kind),
     `"binary_clean"` (the full-coverage re-judged labels in binary_clean_labels.jsonl, which
     fixes the original judge's refusals-counted-as-hallucinated issue -- see
-    `_load_binary_clean_labels`), or `"claude_onset"` (SimpleQA-only: classification from the
-    binary_clean re-judge, onset row hand-placed by reading each answer directly -- see
-    `_load_claude_onset_labels`; raises on any non-SimpleQA example or one missing from that
-    file, rather than silently skipping a misuse -- pass `source_filter="simpleqa"` to restrict
-    the run to SimpleQA examples up front instead of hitting that error). `label_mode="prefix"`
+    `_load_binary_clean_labels`), or `"claude_onset"` (covers both SimpleQA and EasyballQA:
+    classification from the binary_clean re-judge, onset row hand-placed by reading each
+    answer directly -- see `_load_claude_onset_labels`; raises on any example missing from
+    both `_CLAUDE_ONSET_FILES`, rather than silently skipping a misuse). `label_mode="prefix"`
     with `label_source="binary_clean"` still needs the *original* judge's claim spans to find
     the onset row, so only the subset of newly-hallucinated examples that originally judge
     also flagged a contradicted claim for will have a usable prefix; others are skipped

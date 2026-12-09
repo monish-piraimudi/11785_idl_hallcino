@@ -273,7 +273,9 @@ def test_binary_clean_label_source_skips_examples_missing_from_the_relabel_file(
 @pytest.fixture
 def claude_onset_file(tmp_path, monkeypatch):
     path = tmp_path / "claude_onset_labels.jsonl"
-    monkeypatch.setattr(real_data, "_CLAUDE_ONSET_FILE", path)
+    empty_second_path = tmp_path / "claude_onset_labels_other_source.jsonl"
+    empty_second_path.write_text("", encoding="utf-8")
+    monkeypatch.setattr(real_data, "_CLAUDE_ONSET_FILES", (path, empty_second_path))
     return path
 
 
@@ -328,18 +330,20 @@ def test_claude_onset_label_source_skips_hallucinated_examples_with_no_placed_on
         load_run(tmp_path, "intermediate_late", n_layers=N_LAYERS, label_source="claude_onset")
 
 
-def test_claude_onset_label_source_raises_on_non_simpleqa_example(tmp_path, claude_onset_file):
+def test_claude_onset_label_source_works_for_easyballqa_too(tmp_path, claude_onset_file):
     entry = _write_example(
-        tmp_path, "other-1", {"judge": "correct", "judge_status": "completed", "judge_error_kind": None},
+        tmp_path, "eb-1", {"judge": "correct", "judge_status": "completed", "judge_error_kind": None},
         num_tokens=3, seed=0,
     )
-    entry["source"] = "truthfulqa"
-    index = {"examples": {"other-1": entry}, "splits": {"train": ["other-1"]}}
+    entry["source"] = "easyballqa"
+    index = {"examples": {"eb-1": entry}, "splits": {"train": ["eb-1"]}}
     (tmp_path / "index.json").write_text(json.dumps(index), encoding="utf-8")
-    _write_claude_onset_file(claude_onset_file, [{"id": "other-1", "classification": "correct", "onset_row": None}])
+    # claude_onset merges a SimpleQA file and an EasyballQA file -- an id can come from either.
+    _write_claude_onset_file(claude_onset_file, [{"id": "eb-1", "classification": "correct", "onset_row": None}])
 
-    with pytest.raises(ValueError, match="only covers SimpleQA examples"):
-        load_run(tmp_path, "intermediate_late", n_layers=N_LAYERS, label_source="claude_onset")
+    data = load_run(tmp_path, "intermediate_late", n_layers=N_LAYERS, label_source="claude_onset")
+    assert data.example_ids == ["eb-1"]
+    assert data.labels.tolist() == [0.0, 0.0, 0.0]
 
 
 def test_claude_onset_label_source_raises_on_id_missing_from_the_label_file(tmp_path, claude_onset_file):
@@ -352,7 +356,7 @@ def test_claude_onset_label_source_raises_on_id_missing_from_the_label_file(tmp_
     (tmp_path / "index.json").write_text(json.dumps(index), encoding="utf-8")
     _write_claude_onset_file(claude_onset_file, [])  # empty: sqa-missing isn't in it
 
-    with pytest.raises(ValueError, match="missing from it"):
+    with pytest.raises(ValueError, match="missing from all of them"):
         load_run(tmp_path, "intermediate_late", n_layers=N_LAYERS, label_source="claude_onset")
 
 

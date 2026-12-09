@@ -6,5 +6,6 @@ venv/
 results/*.jsonl
 results/*.json
 !results/.gitkeep
+dataset/
 .DS_Store
 *.egg-info/
