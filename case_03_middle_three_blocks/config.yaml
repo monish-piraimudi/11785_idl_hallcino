@@ -1,0 +1,47 @@
+case:
+  name: case_03_middle_three_blocks
+  title: Middle 3 fitted blocks
+  description: Use fixed layers 22, 23, 24 on the 47-layer fitted axis. This is a
+    predeclared probe, not a claimed optimum.
+  layer_mode: middle_three
+  dual: false
+  layers_per_batch: 3
+data:
+  run_dir: ../../workspace_export/outputs/remote-20261119T005155Z-b616a47e
+  source_filter: null
+labels:
+  include:
+  - correct
+  - hallucinated
+  negative_label: correct
+  positive_label: hallucinated
+  token_supervision: weak_repeat_sentence_label
+model:
+  hidden:
+  - 256
+  - 128
+  dropout: 0.25
+  dual_j_hidden: 256
+  dual_text_hidden: 128
+  fusion_hidden: 128
+training:
+  seed: 2026
+  device: auto
+  deterministic: true
+  max_epochs: 50
+  early_stopping_patience: 8
+  batch_examples: 16
+  eval_batch_examples: 32
+  eval_random_subsets: 20
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  gradient_clip: 1.0
+  threshold_selection: validation_max_f1
+text_encoder:
+  model_id: answerdotai/ModernBERT-base
+  revision: main
+  max_length: 512
+  question_token_budget: 192
+  batch_size: 8
+  device: auto
+  cache_dir: ./runs/text_cache

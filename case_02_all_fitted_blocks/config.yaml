@@ -1,0 +1,47 @@
+case:
+  name: case_02_all_fitted_blocks
+  title: All saved fitted blocks
+  description: Use the full ordered fitted J-Space layer axis 0–46. The ordinary output
+    baseline is excluded.
+  layer_mode: all
+  dual: false
+  layers_per_batch: null
+data:
+  run_dir: ../../workspace_export/outputs/remote-20261119T005155Z-b616a47e
+  source_filter: null
+labels:
+  include:
+  - correct
+  - hallucinated
+  negative_label: correct
+  positive_label: hallucinated
+  token_supervision: weak_repeat_sentence_label
+model:
+  hidden:
+  - 256
+  - 128
+  dropout: 0.25
+  dual_j_hidden: 256
+  dual_text_hidden: 128
+  fusion_hidden: 128
+training:
+  seed: 2026
+  device: auto
+  deterministic: true
+  max_epochs: 50
+  early_stopping_patience: 8
+  batch_examples: 16
+  eval_batch_examples: 32
+  eval_random_subsets: 20
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  gradient_clip: 1.0
+  threshold_selection: validation_max_f1
+text_encoder:
+  model_id: answerdotai/ModernBERT-base
+  revision: main
+  max_length: 512
+  question_token_budget: 192
+  batch_size: 8
+  device: auto
+  cache_dir: ./runs/text_cache
