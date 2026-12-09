@@ -96,3 +96,25 @@ def test_training_learns_signal_above_chance_with_prompt_level_split():
     with torch.no_grad():
         val_acc = ((model.predict_proba(val_x) > 0.5).float() == val_y).float().mean().item()
     assert val_acc > 0.6
+
+
+def test_per_answer_loss_weights_none_matches_unweighted():
+    logits = torch.tensor([5.0, -5.0, -5.0, -5.0])
+    labels = torch.tensor([0.0, 0.0, 0.0, 0.0])
+    group_ids = torch.tensor([0, 1, 1, 1])
+    unweighted = per_answer_bce_loss(logits, labels, group_ids)
+    uniform_weights = torch.ones_like(labels)
+    weighted = per_answer_bce_loss(logits, labels, group_ids, weights=uniform_weights)
+    assert torch.isclose(unweighted, weighted, atol=1e-6)
+
+
+def test_per_answer_loss_upweights_the_group_it_favors():
+    # Group 0 (1 row) is wrong and confident; group 1 (3 rows) is right and confident.
+    logits = torch.tensor([5.0, -5.0, -5.0, -5.0])
+    labels = torch.tensor([0.0, 0.0, 0.0, 0.0])
+    group_ids = torch.tensor([0, 1, 1, 1])
+    equal = per_answer_bce_loss(logits, labels, group_ids)
+    # Upweight group 0 (the wrong one) by 10x: loss should go up, not down.
+    weights = torch.tensor([10.0, 1.0, 1.0, 1.0])
+    upweighted = per_answer_bce_loss(logits, labels, group_ids, weights=weights)
+    assert upweighted > equal
