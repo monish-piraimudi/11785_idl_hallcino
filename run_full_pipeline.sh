@@ -45,7 +45,7 @@ echo "run (extracted dir, for the GRU script):        $RUN_DIR"
 echo
 echo "== [1/4] MLP (Ablation 3 intermediate_late, claude_onset/prefix labeling, combined sources)"
 .venv/bin/python -m probe.train_real \
-    --run-dir "$RUN_ZIP" --strategy intermediate_late --epochs 500 \
+    --run-dir "$RUN_ZIP" --strategy intermediate_late --fusion concat --epochs 500 \
     --output "$OUT/mlp"
 
 echo

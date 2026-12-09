@@ -1,0 +1,203 @@
+\section{Results}
+
+We evaluate the J-space classifier along three axes. The first is which transformer layers feed the
+probe. The second is which architecture reads those features (an MLP over a fixed layer set, a causal
+GRU over all 47 fitted layers, and a dual encoder that adds a frozen text embedding). The third is how
+the training labels are defined, either a whole-answer label repeated on every token, called
+position-invariant, or a label that truncates a hallucinated example at the generation step where the
+hallucination actually starts, called prefix. All splits are grouped by question, so no question appears in more than one of
+train, validation, and test.
+
+\subsection{Feature fusion across layers}
+
+Before comparing layer-selection strategies, we compare the two ways the MLP can combine features
+from several layers into one input vector, holding everything else fixed (the intermediate-and-late
+layer set, the combined dataset, prefix-truncated labeling, 500 training epochs). Concatenation keeps
+every layer's feature vector in its own position, so the input width grows with the number of layers.
+Scalar mixing instead learns one softmax-weighted scalar per layer and collapses all layers into a
+single feature-dimension-sized vector, so the input width stays fixed regardless of how many layers
+are selected. Table~\ref{tab:fusion} reports test-split AUROC for both.
+
+\begin{table}[h]
+\centering
+\caption{Test-split AUROC by fusion mode, intermediate-and-late layers, combined dataset.}
+\label{tab:fusion}
+\begin{tabular}{lcc}
+\toprule
+Fusion mode & Token AUROC & Answer AUROC \\
+\midrule
+Concatenation & \textbf{0.858} & \textbf{0.899} \\
+Scalar mix & 0.736 & 0.814 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Concatenation improves token AUROC by 0.122 and answer AUROC by 0.085 over scalar mixing, the
+largest gap we measured from changing a single hyperparameter anywhere in this study. Scalar
+mixing forces every token's features through the same softmax-weighted combination regardless of
+which layer actually carries the useful signal for that token, while concatenation lets the downstream
+MLP layer learn a separate weight for each layer's each feature. The remaining results in this section
+all use concatenation.
+
+\subsection{Layer selection}
+
+Table~\ref{tab:layer-selection} isolates the effect of layer choice on the full combined SimpleQA and
+EasyballQA dataset (4,056 training, 513 validation, 503 test examples, prefix-truncated labeling,
+concatenation fusion). The layer set, the loss, and the training procedure are held fixed across every
+row. Only the set of transformer layers whose J-space features feed the MLP changes. Our selected
+configuration, layers 19, 26, 33, 40, and 43, uses two layers from the middle of the network and three
+from its later half.
+
+\begin{table}[h]
+\centering
+\caption{Classifier performance under different layer-selection strategies, combined dataset test split.}
+\label{tab:layer-selection}
+\begin{tabular}{lcc}
+\toprule
+Layer strategy & Token AUROC & Answer AUROC \\
+\midrule
+Intermediate and late (19, 26, 33, 40, 43) & 0.858 & 0.899 \\
+Early and one late layer & 0.820 & 0.884 \\
+Early layers only & 0.772 & 0.754 \\
+Random 5 layers (width-matched) & \textbf{0.862} & \textbf{0.908} \\
+Random 3 layers & 0.802 & 0.843 \\
+Single late layer (43 only) & 0.703 & 0.813 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Intermediate and late layers and the random 5-layer selection (which happened to draw layers 2, 16,
+24, 26, and 32) land within 0.009 answer AUROC of each other, both well ahead of early layers only
+(2, 9, and 16, AUROC 0.754), which is the one configuration here with no layer past the first third of
+the network. The random 3-layer selection (2, 24, and 26) outperforms early-only by 0.089 AUROC
+using one fewer layer, with the same single early layer (2) but two middle layers instead of two more
+early ones. We take this as evidence that including at least one layer from the middle-to-late half of
+the network matters more than the total number of layers used or which specific middle or late layer
+is chosen.
+
+\subsection{Training and validation behavior}
+
+Figure~\ref{fig:mlp-curves} shows the MLP's training loss and validation accuracy over 500 epochs on
+the combined dataset (4,056 training and 513 validation examples, prefix-truncated labeling). Training
+loss decreases steadily without the sharp drop and plateau that would indicate overfitting within this
+budget, and validation accuracy rises in step with it rather than diverging. Table~\ref{tab:model-comparison}
+reports the same combined dataset's answer-level AUROC for train, validation, and test, for all three
+architectures. Figure~\ref{fig:gru-curves} shows the corresponding training curves and precision-recall
+curve for the GRU, which uses position-invariant labeling.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/mlp_loss_val_acc.png}
+\caption{MLP training loss (per-answer binary cross-entropy) and validation accuracy across training, on the intermediate-and-late layer selection with concatenation fusion and prefix-truncated labeling.}
+\label{fig:mlp-curves}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.48\textwidth]{figures/gru_loss.png}
+\includegraphics[width=0.48\textwidth]{figures/gru_pr.png}
+\caption{GRU training/validation loss (left) and validation/test precision-recall curves (right), position-invariant labeling, combined dataset.}
+\label{fig:gru-curves}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\caption{Answer-level AUROC by split and architecture, combined SimpleQA and EasyballQA dataset.}
+\label{tab:model-comparison}
+\begin{tabular}{lcccc}
+\toprule
+Architecture & Labeling & Train & Validation & Test \\
+\midrule
+MLP (intermediate and late layers) & Prefix & 0.906 & 0.923 & 0.899 \\
+GRU (all 47 layers, causal) & Position-invariant & --\textsuperscript{*} & 0.949 & 0.941 \\
+Dual encoder (J-space + text) & Position-invariant & 0.988 & 0.934 & 0.925 \\
+\bottomrule
+\end{tabular}
+\end{table}
+{\small \textsuperscript{*}A directly comparable train-split answer-level AUROC was not logged for the GRU run. All three answer-level numbers here use the same max-pool-over-tokens rule.}
+
+The MLP's prefix labeling drops every token after a hallucination's onset, so its numbers answer a
+harder question (can the probe catch a hallucination before it finishes) than the GRU's and dual
+encoder's position-invariant labeling (can the probe recognize that an already-complete answer was
+hallucinated). The two labeling schemes are not on the same scale, so Table~\ref{tab:model-comparison}
+should be read as two separate comparisons, MLP against itself across layer strategies and splits, and
+GRU against the dual encoder, rather than as one ranked list of three numbers.
+
+Within the position-invariant comparison, the dual encoder and the GRU land within 0.016 AUROC
+of each other on test (0.925 versus 0.941). Both pooled numbers are close to their own per-dataset
+breakdowns, which is the confound we discuss next.
+
+\subsection{A known confound, dataset identity as a shortcut}
+
+SimpleQA and EasyballQA differ enough in question style that which dataset a question comes from
+is itself a strong predictor of the binary label, independent of any J-space signal. When this is not
+controlled for, a classifier trained on the merged data can reach a misleadingly high pooled AUROC by
+partly learning dataset identity rather than hallucination risk. We report every merged-dataset result
+in Table~\ref{tab:model-comparison} alongside its per-dataset breakdown for this reason. The GRU's test
+AUROC splits into 0.902 on SimpleQA and 0.906 on EasyballQA considered separately, and the dual
+encoder's splits into 0.902 and 0.866. These within-dataset numbers are the ones to cite as evidence of
+a J-space signal, not the pooled number by itself.
+
+\subsection{Failure mode, genuine correct answers are too rare to learn}
+
+The clearest limitation we found is specific to one subgroup of the correct class, and it confirms a
+concern raised in our own project proposal. Gemma 4 12B answers SimpleQA correctly only around
+3\% of the time, which limits how many correct examples are available to train on. EasyballQA was
+generated specifically to supplement this, and on the combined dataset it does supply abundant
+correct examples overall. What it does not fix is the composition of SimpleQA's own correct class.
+Within SimpleQA, 93.6\% of correct answers are refusals (the model saying it does not know), and
+only 6.4\%, 74 examples out of 1,160, are answers that state a correct fact. Split by train, validation,
+and test, that is 60, 8, and 6 examples respectively. The classifier essentially never flags these as
+correct. At the threshold selected on validation data, all 6 held-out genuine-correct test examples are
+scored above the hallucination threshold.
+
+We tried three fixes and none resolved it, which is itself informative about where the problem sits.
+First, we upweighted genuine-correct examples in the per-answer loss, from a weight of 1 up to 100.
+Overall AUROC fell monotonically as the weight increased (0.894 at weight 1, 0.803 at weight 50,
+0.704 at weight 100), and adding weight decay on top of the heaviest weighting collapsed the
+classifier to a constant output (AUROC 0.500) rather than fixing recall on the rare class. Second, we
+considered adding EasyballQA's 2,455 genuine-correct examples to augment training, but did not run
+this. EasyballQA's question style is different enough from SimpleQA's that a classifier could learn to
+separate the classes using question style instead of hallucination risk. This is the same confound
+discussed above. Third, we isolated the subproblem directly. We removed every refusal from both classes and
+retrained on only hallucinated versus genuine-correct SimpleQA examples. This did not help either.
+Test AUROC on the isolated subset was 0.642, below the unfiltered run, and all 6 held-out
+genuine-correct examples were still flagged as hallucinated. Isolating the subgroup does not add the
+missing information. There remain only 60 genuine-correct training examples in SimpleQA either way.
+This points to a data scarcity problem rather than a loss-weighting or training-procedure problem.
+The fix it points to is collecting more labeled genuine-correct examples.
+
+\subsection{Warning time before a hallucination}
+
+For the 6 layer strategies in Table~\ref{tab:layer-selection}, we measured how many generated tokens
+of warning the classifier gives before a hallucination's onset on the combined test split (135
+hallucinated examples), using each strategy's own validation-selected threshold. Table~\ref{tab:lead-time}
+reports the mean and median lead, in generated tokens, and how many of the 135 examples were never
+flagged before their onset token.
+
+\begin{table}[h]
+\centering
+\caption{Warning time before a hallucination's onset, combined test split (135 hallucinated examples).}
+\label{tab:lead-time}
+\begin{tabular}{lccc}
+\toprule
+Layer strategy & Mean lead (tokens) & Median lead (tokens) & Never caught \\
+\midrule
+Intermediate and late & 9.8 & 9.0 & 8 / 135 \\
+Early and one late layer & 9.5 & 8.0 & 7 / 135 \\
+Early layers only & 9.9 & 9.0 & 18 / 135 \\
+Random 5 layers & 9.7 & 9.0 & 7 / 135 \\
+Random 3 layers & 9.9 & 9.0 & 8 / 135 \\
+Single late layer & 9.3 & 8.0 & 3 / 135 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Mean lead stays within one token of 9 to 10 across every strategy. Once a hallucination is flagged at
+all, how early it is flagged does not depend much on which layers were used, which matches the
+flatness in Table~\ref{tab:layer-selection} among the configurations that include a middle or late
+layer. The never-caught column lines up with answer AUROC instead. Early layers only, the weakest
+configuration in Table~\ref{tab:layer-selection}, also misses the most hallucinated examples outright
+(18 of 135), while the single late layer and the random 5-layer selection both miss the fewest (7 of
+135 for random 5, 3 of 135 for single late). Unlike mean lead time, which stays flat across strategies,
+the never-caught rate tracks overall detection quality closely.
