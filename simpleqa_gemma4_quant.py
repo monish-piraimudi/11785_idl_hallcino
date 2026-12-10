@@ -6,60 +6,14 @@ with baseline vs uncertainty-aware prompting.
 Designed for a CUDA machine, including Google Colab G4. Checkpoints and
 reports are written to OUTPUT_DIR. Re-run the script to resume.
 
-Install dependencies automatically at startup. You may also install them
-manually with:
-  pip install "transformers>=5.10.1" datasets accelerate openai huggingface_hub \
-      matplotlib numpy pandas scipy packaging "bitsandbytes>=0.46.1"
+Run ``python main.py setup --quant`` before this script, or use
+``python main.py quantize`` to install and run it through the unified entry point.
 """
 
 # =============================================================================
-# 0. INSTALL / IMPORTS
+# 0. IMPORTS
 # =============================================================================
 import os
-import sys
-import subprocess
-from importlib import metadata
-
-REQUIRED = [
-    ("transformers", "5.10.1"),
-    ("datasets", None),
-    ("accelerate", None),
-    ("openai", None),
-    ("huggingface_hub", None),
-    ("matplotlib", None),
-    ("numpy", None),
-    ("pandas", None),
-    ("scipy", None),
-    ("packaging", None),
-    ("bitsandbytes", "0.46.1"),
-]
-
-
-def installed_version(name):
-    try:
-        return metadata.version(name)
-    except metadata.PackageNotFoundError:
-        return None
-
-
-try:
-    from packaging.version import Version
-except ImportError:
-    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "packaging"])
-    from packaging.version import Version
-
-to_install = []
-for dist, minimum in REQUIRED:
-    version = installed_version(dist)
-    if version is None:
-        to_install.append(dist if minimum is None else f"{dist}>={minimum}")
-    elif minimum and Version(version) < Version(minimum):
-        to_install.append(f"{dist}>={minimum}")
-
-if to_install:
-    print("Installing dependencies:", to_install, flush=True)
-    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", *to_install])
-    print("If the runtime requests a restart, restart it and run this script again.")
 
 import gc
 import re
@@ -73,7 +27,6 @@ import threading
 import datetime
 import warnings
 from pathlib import Path
-from getpass import getpass
 from collections import Counter
 
 import numpy as np
@@ -96,10 +49,10 @@ random.seed(SEED)
 np.random.seed(SEED)
 torch.manual_seed(SEED)
 
-BASE_MODEL_ID = "google/gemma-4-12B-it"
-DATASET_ID = "OpenEvals/SimpleQA"
-DATASET_SPLIT = "test"
-OPENROUTER_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free"
+BASE_MODEL_ID = os.environ.get("SIMPLEQA_MODEL", "google/gemma-4-12B-it")
+DATASET_ID = os.environ.get("SIMPLEQA_DATASET", "OpenEvals/SimpleQA")
+DATASET_SPLIT = os.environ.get("SIMPLEQA_DATASET_SPLIT", "test")
+OPENROUTER_MODEL = os.environ.get("OPENROUTER_JUDGE_MODEL", "nvidia/nemotron-3-ultra-550b-a55b:free")
 
 MODEL_DTYPE = torch.bfloat16
 TRUST_REMOTE_CODE = False
@@ -161,7 +114,7 @@ SYSTEM_PROMPTS = {
 BATCH_SIZE = 32
 MAX_NEW_TOKENS = 128
 ENABLE_THINKING = False
-PREFLIGHT_ONLY = False
+PREFLIGHT_ONLY = os.environ.get("SIMPLEQA_PREFLIGHT_ONLY", "").casefold() in {"1", "true", "yes"}
 DEBUG_SAMPLES_PER_BATCH = 3
 CONTENT_FORMAT = "string"  # "auto", "string", or "parts"
 STRICT_ROUNDTRIP = True
@@ -178,8 +131,9 @@ VALID_LABELS = {"correct", "incorrect", "not_attempted"}
 LETTERS = "ABCDEFGHIJKLMNOP"
 
 RESUME = True
-MAX_QUESTIONS = 256  # Set to None for the full dataset.
-N_BOOT = 2000
+_max_questions = os.environ.get("SIMPLEQA_MAX_QUESTIONS", "256").strip().casefold()
+MAX_QUESTIONS = None if _max_questions in {"none", "full", "all"} else int(_max_questions)
+N_BOOT = int(os.environ.get("SIMPLEQA_N_BOOT", "2000"))
 
 # Standalone default: local directory. Set OUTPUT_DIR to a persistent path
 # (e.g. a mounted Drive directory) if you want checkpoints to survive resets.
@@ -274,7 +228,7 @@ def get_secret(name, prompt=None):
             return value
     except Exception:
         pass
-    return getpass(prompt).strip() if prompt else ""
+    return ""
 
 
 def load_json(path, default):

@@ -3,11 +3,11 @@ for a chosen layer-selection ablation (see `probe/layers.py`).
 
     python -m probe.train_real --run-dir /path/to/export_or.zip --strategy intermediate_late
 
-Writes a predictions table in `hallucinot.evaluation`'s schema
+Writes a predictions table in `evaluation`'s schema
 (split, label, score, config, question_id) so results can be scored with the existing
 eval harness, e.g.:
 
-    python -m hallucinot.evaluation classifier --predictions results/probe_real_<ts>/predictions.csv \\
+    python -m evaluation classifier --predictions results/probe_real_<ts>/predictions.csv \\
         --output results/probe_real_<ts>/eval
 """
 

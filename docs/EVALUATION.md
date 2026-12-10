@@ -1,6 +1,6 @@
 # Classifier evaluation
 
-`hallucinot.evaluation` scores a hallucination classifier from a table of its predictions. It needs only numpy and matplotlib (`pip install -e '.[eval]'`), not torch, jlens, or a GPU, so any classifier (residual MLP, TDNN/CNN, GRU/LSTM, lexicon baseline) can be evaluated the same way by writing one file.
+`evaluation` scores a hallucination classifier from a table of its predictions. It is installed with the collector package, so any classifier (residual MLP, TDNN/CNN, GRU/LSTM, lexicon baseline) can be evaluated the same way by writing one file.
 
 ## Input: a predictions table
 
@@ -22,15 +22,15 @@ Split by question, never by token position: positions from one answer are strong
 
 ```bash
 # 1.1-1.3: AUROC, per-class AUPRC, F1 at a tau chosen on val and frozen for test
-python -m hallucinot.evaluation classifier --predictions preds.csv --output results/eval
-python -m hallucinot.evaluation classifier --predictions preds.csv --output results/eval \
+python -m evaluation classifier --predictions preds.csv --output results/eval
+python -m evaluation classifier --predictions preds.csv --output results/eval \
   --threshold-rule wrongful-stop --max-wrongful-stop 0.05
 
 # 1.4: per-layer AUROC, peak layer and important set I (validation rows only)
-python -m hallucinot.evaluation layers --predictions layer_preds.csv --output results/eval --margin 0.2
+python -m evaluation layers --predictions layer_preds.csv --output results/eval --margin 0.2
 
 # 1.5: best-layer AUROC against k and the plateau k (validation rows only)
-python -m hallucinot.evaluation topk --predictions topk_preds.csv --output results/eval --tolerance 0.005
+python -m evaluation topk --predictions topk_preds.csv --output results/eval --tolerance 0.005
 ```
 
 All three commands take `--n-boot` (default 1000; `0` disables confidence intervals) and `--seed`.

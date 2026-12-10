@@ -1,23 +1,33 @@
 [project]
 name = "hallcino"
 version = "0.1.0"
-description = "HalluciNot baseline: unmodified-LLM hallucination rate harness"
-requires-python = ">=3.10"
+description = "HalluciNOT: reproducible Jacobian-lens hallucination research pipeline"
+requires-python = ">=3.12,<3.13"
 dependencies = [
     "anthropic>=0.40.0",
     "datasets>=2.19.0",
     "huggingface_hub>=0.24.0",
     "python-dotenv>=1.0.0",
     "tqdm>=4.66.0",
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "matplotlib>=3.8",
+    "scikit-learn>=1.4",
+    "safetensors>=0.8",
+    "requests>=2.32",
+    "jsonschema>=4.23",
 ]
 
 [project.optional-dependencies]
 local = ["transformers>=4.44.0", "torch>=2.3.0", "accelerate>=0.33.0"]
 probe = ["torch>=2.3.0", "safetensors>=0.4.0", "scikit-learn>=1.4.0"]
 test = ["pytest>=8.0.0"]
+dev = ["pytest>=8.0.0"]
+quant = ["openai>=1.0", "scipy>=1.14", "packaging>=24", "bitsandbytes>=0.46.1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "hallucinot/tests", "dataset/tests"]
+pythonpath = ["hallucinot", "src", "."]

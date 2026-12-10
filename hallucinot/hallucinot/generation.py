@@ -7,7 +7,7 @@ from typing import Any
 
 import torch
 
-from .lens import LensArtifact, decoded_readout, transport
+from .lens import LensArtifact, decoded_diagnostics, logit_diagnostics, transport
 from .model import BlockCapture, LoadedModel
 from .prompts import chat_messages
 
@@ -25,6 +25,11 @@ class GenerationResult:
     j_transport: torch.Tensor
     readout_top_ids: torch.Tensor
     readout_top_logits: torch.Tensor
+    readout_softmax_entropy: torch.Tensor
+    readout_top_score_margin: torch.Tensor
+    output_baseline_top_logits: torch.Tensor
+    output_baseline_softmax_entropy: torch.Tensor
+    output_baseline_top_score_margin: torch.Tensor
     generation_step: torch.Tensor
     source_activation_position: torch.Tensor
     source_token_id: torch.Tensor
@@ -201,6 +206,11 @@ def generate_with_trajectory(
     step_transports: list[torch.Tensor] = []
     step_top_ids: list[torch.Tensor] = []
     step_top_logits: list[torch.Tensor] = []
+    step_entropies: list[torch.Tensor] = []
+    step_margins: list[torch.Tensor] = []
+    baseline_top_logits: list[torch.Tensor] = []
+    baseline_entropies: list[torch.Tensor] = []
+    baseline_margins: list[torch.Tensor] = []
     positions: list[int] = []
     source_ids: list[int] = []
     dtypes: dict[str, str] = {}
@@ -243,6 +253,12 @@ def generate_with_trajectory(
                             matrix_cache[layer] = artifact.matrices[layer].to(current.device)
 
                 logits = outputs.logits[0, -1].float()
+                _baseline_ids, baseline_values, baseline_entropy, baseline_margin = logit_diagnostics(
+                    logits, top_k=top_k
+                )
+                baseline_top_logits.append(baseline_values)
+                baseline_entropies.append(baseline_entropy)
+                baseline_margins.append(baseline_margin)
                 token_id = int(torch.argmax(logits).item())
                 generated.append(token_id)
                 positions.append(int(prompt_ids.shape[1]) + step - 1)
@@ -252,15 +268,23 @@ def generate_with_trajectory(
                     transported = []
                     top_ids = []
                     top_values = []
+                    entropies = []
+                    margins = []
                     for layer in layer_indices:
                         feature = transport(matrix_cache[layer], current_layers[layer])
-                        token_indices, token_values = decoded_readout(adapter, feature, top_k=top_k)
+                        token_indices, token_values, entropy, margin = decoded_diagnostics(
+                            adapter, feature, top_k=top_k
+                        )
                         transported.append(feature[0].cpu())
                         top_ids.append(token_indices[0])
                         top_values.append(token_values[0])
+                        entropies.append(entropy[0])
+                        margins.append(margin[0])
                     step_transports.append(torch.stack(transported))
                     step_top_ids.append(torch.stack(top_ids))
                     step_top_logits.append(torch.stack(top_values))
+                    step_entropies.append(torch.stack(entropies))
+                    step_margins.append(torch.stack(margins))
 
                 if token_id in end_turn_ids:
                     finish_reason = "end_of_turn"
@@ -326,6 +350,11 @@ def generate_with_trajectory(
         j_transport=tensor_rows(step_transports, (0, n_layers, d_model)),
         readout_top_ids=tensor_rows(step_top_ids, (0, n_layers, readout_k), torch.int64).long(),
         readout_top_logits=tensor_rows(step_top_logits, (0, n_layers, readout_k)),
+        readout_softmax_entropy=tensor_rows(step_entropies, (0, n_layers)),
+        readout_top_score_margin=tensor_rows(step_margins, (0, n_layers)),
+        output_baseline_top_logits=tensor_rows(baseline_top_logits, (0, readout_k)),
+        output_baseline_softmax_entropy=tensor_rows(baseline_entropies, (0,)),
+        output_baseline_top_score_margin=tensor_rows(baseline_margins, (0,)),
         generation_step=torch.arange(len(generated), dtype=torch.int64),
         source_activation_position=torch.tensor(positions, dtype=torch.int64),
         source_token_id=torch.tensor(source_ids, dtype=torch.int64),

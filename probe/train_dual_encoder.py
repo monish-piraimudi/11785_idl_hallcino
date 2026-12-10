@@ -16,7 +16,7 @@ from pathlib import Path
 
 import torch
 
-from hallucinot.evaluation.metrics import auroc
+from evaluation.metrics import auroc
 from probe.dual_encoder import DualEncoderProbe
 from probe.losses import per_answer_bce_loss
 from probe.real_data import FEATURE_DIM, RealDataset, _open_run, load_run
@@ -40,10 +40,14 @@ def main() -> None:
     args = parser.parse_args()
     torch.manual_seed(args.seed)
 
-    text_embeddings = torch.load(args.text_cache)
+    text_embeddings = torch.load(args.text_cache, map_location="cpu", weights_only=True)
+    source = _open_run(args.run_dir)
+    index = source.read_json("index.json")
+    n_layers = int(index["layers"]["final_output_baseline"]) + 1
 
     load_kwargs = dict(
-        strategy="all_layers", label_source="binary_clean", label_mode="position_invariant", source_filter=None
+        strategy="all_layers", n_layers=n_layers, layer_indices=tuple(index["layers"]["jspace"]),
+        label_source="binary_clean", label_mode="position_invariant", source_filter=None,
     )
     train_data = load_run(args.run_dir, split="train", **load_kwargs)
     val_data = load_run(args.run_dir, split="val", **load_kwargs)
@@ -55,8 +59,6 @@ def main() -> None:
         f"test: {len(test_data.example_ids)} examples, {test_data.features.shape[0]} rows"
     )
 
-    source = _open_run(args.run_dir)
-    index = source.read_json("index.json")
     source_lookup = {eid: e.get("source") for eid, e in index["examples"].items()}
 
     feature_mean = train_data.features.mean(dim=0, keepdim=True)

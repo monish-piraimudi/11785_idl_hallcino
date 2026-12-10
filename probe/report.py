@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import torch
 
-from hallucinot.evaluation.metrics import auroc, average_precision
+from evaluation.metrics import auroc, average_precision
 from probe.real_data import RealDataset
 
 

@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from hallucinot.evaluation import (
+from evaluation import (
     auroc,
     average_precision,
     classification_report,
@@ -19,10 +19,10 @@ from hallucinot.evaluation import (
     select_threshold,
     topk_curve,
 )
-from hallucinot.evaluation.__main__ import main as eval_main
-from hallucinot.evaluation.bootstrap import QuestionResampler
-from hallucinot.evaluation.io import read_predictions
-from hallucinot.evaluation.metrics import constant_hallucination_baseline
+from evaluation.__main__ import main as eval_main
+from evaluation.bootstrap import QuestionResampler
+from evaluation.io import read_predictions
+from evaluation.metrics import constant_hallucination_baseline
 
 
 def _pairwise_auroc(labels, scores) -> float:

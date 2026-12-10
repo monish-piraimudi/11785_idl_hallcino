@@ -210,6 +210,12 @@ def test_prediction_step_alignment_eos_and_token_budget(fitted_tiny):
     assert result.source_is_prompt.tolist() == [True, False, False]
     assert result.is_end_of_turn_token.tolist() == [False, False, True]
     assert result.readout_top_ids.shape[:2] == (3, len(LAYERS))
+    assert result.readout_softmax_entropy.shape == (3, len(LAYERS))
+    assert result.readout_top_score_margin.shape == (3, len(LAYERS))
+    assert result.output_baseline_top_logits.shape == (3, 5)
+    assert result.output_baseline_softmax_entropy.shape == (3,)
+    assert result.output_baseline_top_score_margin.shape == (3,)
+    assert torch.isfinite(result.readout_softmax_entropy).all()
     assert torch.isfinite(result.j_transport).all()
 
     adapter.hf_model.forced_tokens = [2]
@@ -238,6 +244,9 @@ def test_observation_is_passive_and_cached_matches_recomputed(fitted_tiny):
     )
     assert captured.generated_token_ids == plain.generated_token_ids == recomputed.generated_token_ids
     torch.testing.assert_close(captured.j_transport, recomputed.j_transport, atol=1e-5, rtol=1e-5)
+    torch.testing.assert_close(captured.output_baseline_top_logits, plain.output_baseline_top_logits)
+    torch.testing.assert_close(captured.output_baseline_softmax_entropy, plain.output_baseline_softmax_entropy)
+    torch.testing.assert_close(captured.output_baseline_top_score_margin, plain.output_baseline_top_score_margin)
 
 
 def test_hooks_are_removed_and_do_not_leave_old_activations(fitted_tiny):

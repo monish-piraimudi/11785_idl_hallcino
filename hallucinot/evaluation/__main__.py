@@ -1,4 +1,4 @@
-"""Command line: ``python -m hallucinot.evaluation {classifier,layers,topk} ...``
+"""Command line: ``python -m evaluation {classifier,layers,topk} ...``
 
 Deliberately independent of torch/jlens so it runs on a laptop from a predictions file.
 """
@@ -109,7 +109,7 @@ def run_topk(args: argparse.Namespace) -> dict[str, Any]:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="python -m hallucinot.evaluation",
+        prog="python -m evaluation",
         description="Classifier-level metrics from a predictions table (CSV/JSONL with split, label, score).",
     )
     sub = parser.add_subparsers(dest="command", required=True)

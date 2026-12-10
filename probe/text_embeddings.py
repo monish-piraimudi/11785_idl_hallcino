@@ -7,22 +7,26 @@ keyed by example id. Used by the dual-encoder probe (probe/dual_encoder.py).
 from __future__ import annotations
 
 import argparse
+import os
+from pathlib import Path
 
 import torch
 from transformers import AutoModel, AutoTokenizer
 
 from probe.real_data import _open_run
 
-MODEL_ID = "answerdotai/ModernBERT-base"
+MODEL_ID = os.environ.get("MODERNBERT_MODEL", "answerdotai/ModernBERT-base")
 
 
-def compute_text_embeddings(run_dir: str, *, batch_size: int = 16, max_length: int = 512) -> dict[str, torch.Tensor]:
+def compute_text_embeddings(
+    run_dir: str, *, model_id: str = MODEL_ID, batch_size: int = 16, max_length: int = 512
+) -> dict[str, torch.Tensor]:
     source = _open_run(run_dir)
     index = source.read_json("index.json")
     examples = index["examples"]
 
-    tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
-    model = AutoModel.from_pretrained(MODEL_ID)
+    tokenizer = AutoTokenizer.from_pretrained(model_id)
+    model = AutoModel.from_pretrained(model_id)
     model.eval()
 
     ids = list(examples)
@@ -51,10 +55,13 @@ def main() -> None:
     parser.add_argument("--run-dir", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--batch-size", type=int, default=16)
+    parser.add_argument("--model", default=MODEL_ID, help="Hugging Face model id or local checkpoint directory")
     args = parser.parse_args()
 
-    embeddings = compute_text_embeddings(args.run_dir, batch_size=args.batch_size)
-    torch.save(embeddings, args.out)
+    embeddings = compute_text_embeddings(args.run_dir, model_id=args.model, batch_size=args.batch_size)
+    output = Path(args.out)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    torch.save(embeddings, output)
     print(f"wrote {len(embeddings)} embeddings to {args.out}")
 
 

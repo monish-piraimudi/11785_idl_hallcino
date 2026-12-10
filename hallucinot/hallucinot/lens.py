@@ -320,12 +320,33 @@ def transport(matrix: torch.Tensor, activation: torch.Tensor) -> torch.Tensor:
     return result
 
 
-def decoded_readout(adapter: LoadedModel, transported: torch.Tensor, *, top_k: int) -> tuple[torch.Tensor, torch.Tensor]:
-    """Use jlens' HF adapter to apply final norm, head, and configured softcap once."""
+def logit_diagnostics(
+    logits: torch.Tensor, *, top_k: int
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Return top-k logits plus full-vocabulary entropy and top-two margin."""
     if top_k < 1:
         raise ValueError("top_k must be positive")
-    logits = adapter.lens_model.unembed(transported).float()
+    logits = logits.float()
     if not torch.isfinite(logits).all():
         raise FloatingPointError("vocabulary readout produced NaN or infinity")
     values, ids = torch.topk(logits, min(top_k, logits.shape[-1]), dim=-1)
-    return ids.cpu(), values.cpu()
+    log_probabilities = torch.log_softmax(logits, dim=-1)
+    entropy = -(log_probabilities.exp() * log_probabilities).sum(dim=-1)
+    if values.shape[-1] >= 2:
+        margin = values[..., 0] - values[..., 1]
+    else:
+        margin = torch.zeros_like(entropy)
+    return ids.cpu(), values.cpu(), entropy.cpu(), margin.cpu()
+
+
+def decoded_diagnostics(
+    adapter: LoadedModel, transported: torch.Tensor, *, top_k: int
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Apply final norm/head/softcap once and compute trainer-compatible features."""
+    return logit_diagnostics(adapter.lens_model.unembed(transported), top_k=top_k)
+
+
+def decoded_readout(adapter: LoadedModel, transported: torch.Tensor, *, top_k: int) -> tuple[torch.Tensor, torch.Tensor]:
+    """Use jlens' HF adapter to apply final norm, head, and configured softcap once."""
+    ids, values, _entropy, _margin = decoded_diagnostics(adapter, transported, top_k=top_k)
+    return ids, values

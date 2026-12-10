@@ -9,6 +9,7 @@ from typing import Any
 
 from .data import read_input
 from .debug import ROOT, run_fixture_debug, run_model_debug
+from .export import export_training_run
 from .lens import estimate_calibration, fit_artifact, load_artifact
 from .judge import DEFAULT_MODEL as DEFAULT_JUDGE_MODEL, judge_run
 from .model import (
@@ -73,6 +74,11 @@ def build_parser() -> argparse.ArgumentParser:
     judge.add_argument("--run-dir", required=True)
     judge.add_argument("--model", default=DEFAULT_JUDGE_MODEL)
 
+    export = sub.add_parser("export", help="convert a judged collection into the trainer-compatible schema")
+    export.add_argument("--run-dir", required=True)
+    export.add_argument("--output", required=True)
+    export.add_argument("--seed", type=int, default=2026)
+
     collect = sub.add_parser("collect", help="greedy-generate short answers and save trajectories")
     collect.add_argument("--model", required=True)
     collect.add_argument("--lens", required=True)
@@ -82,7 +88,7 @@ def build_parser() -> argparse.ArgumentParser:
     collect.add_argument("--output", required=True, help="run directory; repeat the same command to resume")
     collect.add_argument("--device-map", default="auto")
     collect.add_argument("--max-new-tokens", type=int, default=32)
-    collect.add_argument("--top-k", type=int, default=5)
+    collect.add_argument("--top-k", type=int, default=20, help="saved readout width; trainers require 20")
     collect.add_argument("--seed", type=int, default=0)
     collect.add_argument("--max-examples", type=int)
     collect.add_argument("--no-cache", action="store_true", help="debug-only recomputed-prefix decoding")
@@ -237,6 +243,10 @@ def _judge(args: argparse.Namespace) -> None:
     _print(judge_run(args.run_dir, model=args.model))
 
 
+def _export(args: argparse.Namespace) -> None:
+    _print(export_training_run(args.run_dir, args.output, seed=args.seed))
+
+
 def main() -> None:
     args = build_parser().parse_args()
     if args.command == "inspect":
@@ -253,6 +263,8 @@ def main() -> None:
         _debug(args)
     elif args.command == "judge":
         _judge(args)
+    elif args.command == "export":
+        _export(args)
 
 
 if __name__ == "__main__":

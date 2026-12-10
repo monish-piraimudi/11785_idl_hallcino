@@ -31,6 +31,8 @@ def run_manifest(
     return {
         "model": model_identity,
         "model_class": type(adapter.hf_model).__name__,
+        "n_layers": adapter.n_layers,
+        "d_model": adapter.d_model,
         "tokenizer_class": type(adapter.tokenizer).__name__,
         "runtime": environment_report(),
         "quantization": adapter.quantization,
@@ -68,7 +70,7 @@ def collect_examples(
     *,
     layer_indices: list[int],
     max_new_tokens: int = 32,
-    top_k: int = 5,
+    top_k: int = 20,
     seed: int = 0,
     use_cache: bool = True,
     max_examples: int | None = None,

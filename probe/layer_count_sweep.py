@@ -15,7 +15,7 @@ import statistics
 
 import torch
 
-from hallucinot.evaluation.metrics import auroc
+from evaluation.metrics import auroc
 from probe.losses import per_answer_bce_loss
 from probe.model import MLPProbe
 from probe.real_data import FEATURE_DIM, load_run

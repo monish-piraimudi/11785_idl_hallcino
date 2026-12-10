@@ -297,6 +297,7 @@ def load_run(
     n_layers: int = 48,
     seed: int = 0,
     k: int | None = None,
+    layer_indices: tuple[int, ...] | None = None,
     label_mode: str = "prefix",
     label_source: str = "judge",
     source_filter: str | None = None,
@@ -322,7 +323,7 @@ def load_run(
     if given, restricts to examples whose `source` field equals it (e.g. `"simpleqa"` or
     `"easyballqa"`), applied before anything else."""
     source = _open_run(run_dir)
-    layers = select_layers(strategy, n_layers=n_layers, seed=seed, k=k)
+    layers = layer_indices if layer_indices is not None else select_layers(strategy, n_layers=n_layers, seed=seed, k=k)
     index = source.read_json("index.json")
 
     examples: dict[str, Any] = index["examples"]

@@ -41,10 +41,12 @@ def main() -> None:
     out_path = args.out or os.path.join(
         "results", f"baseline_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.jsonl"
     )
+    out_path = os.path.abspath(out_path)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
 
     n_hallucinated = 0
-    with open(out_path, "w") as f:
+    last_model = args.model or "unknown"
+    with open(out_path, "w", encoding="utf-8") as f:
         for item in tqdm(items, desc="evaluating"):
             prompt = PROMPT_TEMPLATE.format(question=item.question)
             generation = backend.generate(prompt)
@@ -55,6 +57,7 @@ def main() -> None:
                 incorrect_answers=item.incorrect_answers,
             )
             n_hallucinated += int(verdict.hallucination)
+            last_model = generation.model
             f.write(
                 json.dumps(
                     {
@@ -69,7 +72,7 @@ def main() -> None:
             )
 
     rate = n_hallucinated / len(items) if items else 0.0
-    print(f"\nBackend: {backend.__class__.__name__} (model={generation.model})")
+    print(f"\nBackend: {backend.__class__.__name__} (model={last_model})")
     print(f"Hallucination rate: {rate:.1%} ({n_hallucinated}/{len(items)})")
     print(f"Per-example results written to: {out_path}")
 

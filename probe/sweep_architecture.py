@@ -14,7 +14,7 @@ import argparse
 
 import torch
 
-from hallucinot.evaluation.metrics import auroc, classification_report
+from evaluation.metrics import auroc, classification_report
 from probe.losses import per_answer_bce_loss
 from probe.model import MLPProbe
 from probe.real_data import FEATURE_DIM, load_run
@@ -111,7 +111,7 @@ def main() -> None:
 
 
 def _best_threshold(labels, scores) -> float:
-    """Pick tau in (0, 1) maximizing val macro-F1 -- same rule as hallucinot.evaluation's
+    """Pick tau in (0, 1) maximizing val macro-F1 -- same rule as evaluation's
     default `classifier` threshold-selection, done by hand here to avoid an extra file round-trip."""
     import numpy as np
 

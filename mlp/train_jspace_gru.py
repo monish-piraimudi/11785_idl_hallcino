@@ -51,10 +51,8 @@ from sklearn.metrics import (
 
 # Local CLI configuration (the original notebook path was Colab/Drive-specific).
 SCRIPT_DIR = Path(__file__).resolve().parent
-DEFAULT_ROOT = (SCRIPT_DIR.parent / "dataset" / "workspace_export" / "outputs"
-                / "remote-20261119T005155Z-b616a47e")
 parser = argparse.ArgumentParser(description="Train/evaluate the causal J-Space GRU")
-parser.add_argument("--root", default=str(DEFAULT_ROOT), help="J-Space run directory containing index.json")
+parser.add_argument("--root", required=True, help="J-Space run directory containing index.json")
 parser.add_argument("--out", default=str(SCRIPT_DIR / "results"), help="Parent directory for timestamped results")
 parser.add_argument("--mode", choices=("full", "smoke"), default="full")
 parser.add_argument("--epochs", type=int, default=None, help="Override mode default (full=500, smoke=2)")
@@ -83,8 +81,8 @@ LABEL_SEMANTICS = (
     if LABEL_MODE == "preclaim_prefix"
     else "sentence-level judge label repeated on every non-special generated answer token (weak token supervision)"
 )
-INPUT_DIM = 1034
-N_BLOCKS = 47
+INPUT_DIM = None
+N_BLOCKS = None
 FEATURES_PER_BLOCK = 22
 BLOCK_EMBED_DIM = 8
 PROJECTION_DIM = 32
@@ -93,7 +91,7 @@ LEARNING_RATE = 3e-4
 WEIGHT_DECAY = 1e-2
 BLOCK_DROPOUT = 0.25
 SEQUENCE_DROPOUT = 0.35
-assert N_BLOCKS * FEATURES_PER_BLOCK == INPUT_DIM
+assert INPUT_DIM is None and N_BLOCKS is None
 MAX_EPOCHS = args.epochs if args.epochs is not None else (2 if MODE == "smoke" else 500)
 BATCH_SIZE = args.batch_size if args.batch_size is not None else (4 if MODE == "smoke" else 32)
 PATIENCE = args.patience
@@ -232,7 +230,7 @@ def load_example(e, root, strict=True):
         )
         assert np.array_equal(
             f.get_tensor("jspace.layer_indices"),
-            np.arange(47)
+            np.asarray(JSPACE_LAYERS)
         )
 
         # Verify token counts, identities, and ordering.
@@ -331,10 +329,6 @@ def labels(e, g, r):
     assert cls == e["Answer"]["judge"]
     assert g["answer"] == e["Answer"]["text"]
 
-    # Exclude the known contradictory judge annotation.
-    if e["id"] == "simpleqa-94b3f1c15f277902555f4bc3":
-        return None
-
     # Only retain examples with binary factual correctness labels.
     if cls not in ("correct", "hallucinated"):
         return None
@@ -418,6 +412,9 @@ def labels(e, g, r):
 # ============================================================
 
 idx = read(ROOT / "index.json")
+JSPACE_LAYERS = list(idx["layers"]["jspace"])
+N_BLOCKS = len(JSPACE_LAYERS)
+INPUT_DIM = N_BLOCKS * FEATURES_PER_BLOCK
 entries = list(idx["examples"].values())
 
 # Verify that every example has a unique ID.
@@ -497,9 +494,7 @@ for e in entries:
             if y is None or not (y >= 0).any():
 
                 row["status"] = "excluded_label_policy"
-                if e["id"] == "simpleqa-94b3f1c15f277902555f4bc3":
-                    row["reason"] = "Known contradictory judge annotation"
-                elif LABEL_MODE == "preclaim_prefix" and y is None:
+                if LABEL_MODE == "preclaim_prefix" and y is None:
                     row["reason"] = "No valid relevant judge claim span aligned to answer tokens"
                 else:
                     row["reason"] = "No visible generated answer-token positions"
@@ -1045,7 +1040,7 @@ config = {
     "max_epochs": MAX_EPOCHS,
     "patience": PATIENCE,
     "pos_weight": neg / pos,
-    "run_id": idx["run_id"],
+    "run_id": idx.get("run_id", ROOT.name),
     "index_sha256": hashlib.sha256(
         (ROOT / "index.json").read_bytes()
     ).hexdigest()

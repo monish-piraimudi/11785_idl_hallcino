@@ -23,7 +23,7 @@ test = ["pytest==9.0.2"]
 hallucinot = "hallucinot.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["hallucinot*"]
+include = ["hallucinot*", "evaluation*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
